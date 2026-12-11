@@ -1,0 +1,19 @@
+[project]
+name = "forecast-orchestration"
+version = "0.1.0"
+description = "Airflow DAGs for the weekly flu forecasts (Colorado restricted runs, hub runs)"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.pytest.ini_options]
+pythonpath = ["dags", "tests"]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+# The editor's type checker: Airflow's environment, and the DAG folder as Airflow sees it.
+[tool.pyright]
+venvPath = "/Users/rfp437/Work/airflow"
+venv = ".venv"
+extraPaths = ["dags", "tests"]
+# `a >> b` sets task order; its value is unused on purpose.
+reportUnusedExpression = false

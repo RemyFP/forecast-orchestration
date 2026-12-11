@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.DS_Store
+# Restricted data and Airflow's runtime state never belong here.
+*.csv
+*.parquet
+*.db
+logs/

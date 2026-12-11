@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Airflow (start_airflow.sh: `caffeinate -is airflow standalone`) as a launchd agent:
+  started at login, restarted if it stops. Install, check, restart and stop: README, "Running
+  Airflow in the background".
+
+  launchd starts jobs with a bare environment, not your shell's: PATH below must reach
+  everything the tasks call (uv, make, Rscript, git).
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>local.airflow</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/rfp437/Work/airflow/start_airflow.sh</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>HOME</key>
+        <string>/Users/rfp437</string>
+        <!-- uv (~/.local/bin), Homebrew, Rscript (/usr/local/bin), make (/usr/bin) -->
+        <key>PATH</key>
+        <string>/Users/rfp437/.local/bin:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <!-- R and Python read the line-list as UTF-8; launchd sets no locale. -->
+        <key>LANG</key>
+        <string>en_US.UTF-8</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <!-- Wait a minute between restarts if it keeps stopping. -->
+    <key>ThrottleInterval</key>
+    <integer>60</integer>
+    <!-- No background throttling: INLA and the ODE get the CPU a terminal launch would. -->
+    <key>ProcessType</key>
+    <string>Interactive</string>
+
+    <!-- Airflow's console output, next to the task logs (it can echo task output). -->
+    <key>StandardOutPath</key>
+    <string>/Users/rfp437/Work/Forecasting/RestrictedData/airflow_logs/standalone.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/rfp437/Work/Forecasting/RestrictedData/airflow_logs/standalone.log</string>
+</dict>
+</plist>
