@@ -6,14 +6,19 @@
 Starts when co_ingest updates the delivery, or by hand ("Trigger" with `origin`,
 the latest run's ISO week, to rerun a past week; `variants` picks the runs).
 
-    resolve_origins → covariates → restricted-prepare ─┬─ latest: ODE season ┬→ co-weekly
-                                                       │          renewal-Rt ┘
-                                                       └─ lagged: (the same, own configs)
+    resolve_origins → gridmet → covariates → restricted-prepare ─┬─ latest: ODE season ┬→ co-weekly
+                                                                 │          renewal-Rt ┘
+                                                                 └─ lagged: (the same, own configs)
 
 Shared steps run once: they write files both runs read. Only the ODE's season
 trajectories are made (`restricted-forecast-season`): that is what the ensemble reads.
 `restricted-forecast` and the CA hub file belong to the Wednesday hub run. Nothing
 here is submitted.
+
+`gridmet` refreshes the weather unless hub_weekly already did this week; a failed
+download fails it after 3 retries (mark it "success" to go on with the files on disk).
+Every model task runs in the `forecasting` pool, shared with hub_weekly; the steps
+that write files hub_weekly reads too take the whole pool and run alone.
 """
 
 from __future__ import annotations
@@ -22,17 +27,20 @@ import pendulum
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import DAG, Param, TaskGroup, get_current_context, task
 
-from forecasting import readiness, settings
+from forecasting import readiness, settings, tasks
 from forecasting.assets import CO_DELIVERY
 
 
-def make(task_id: str, repo, target: str, origin: str, **config) -> BashOperator:
-    """`make <target>` in ``repo`` with ORIGIN and config overrides (CONFIG_R=…).
+def make(task_id: str, repo, target: str, origin: str, exclusive: bool = False,
+         **config) -> BashOperator:
+    """`make <target>` in ``repo`` with ORIGIN and config overrides (CONFIG_R=…), in the
+    shared pool (``exclusive``: all of it, for a step that writes files hub_weekly reads).
     VIRTUAL_ENV is Airflow's own; the repositories' `uv run` must not see it.
     No XCom: it would store the command's last output line, which can describe
     restricted data, in Airflow's database, outside the restricted folder."""
     args = " ".join([f"ORIGIN={origin}", *(f"{k}={v}" for k, v in config.items())])
     return BashOperator(task_id=task_id, cwd=str(repo), do_xcom_push=False,
+                        pool=settings.POOL, pool_slots=settings.POOL_SLOTS if exclusive else 1,
                         bash_command=f"unset VIRTUAL_ENV; make {target} {args}")
 
 
@@ -72,11 +80,12 @@ with DAG(
                                          origin=params["origin"] or "")
 
     latest = origin_of("latest")
-    covariates = make("covariates", settings.NW_REPO, "covariates", latest)
-    covariates.retries = 2  # gridMET downloads
+    # The weather from the files `gridmet` refreshed.
+    covariates = make("covariates", settings.NW_REPO, "covariates", latest, exclusive=True,
+                      ARGS="--skip-download")
     prepare = make("restricted_prepare", settings.NW_REPO, "restricted-prepare", latest,
-                   CONFIG_R=settings.NW_CONFIG)
-    resolve_origins() >> covariates >> prepare
+                   exclusive=True, CONFIG_R=settings.NW_CONFIG)
+    resolve_origins() >> tasks.gridmet("resolve_origins", "latest") >> covariates >> prepare
 
     for v in settings.VARIANTS:
         with TaskGroup(v.name):

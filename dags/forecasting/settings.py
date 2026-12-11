@@ -17,6 +17,25 @@ NW_REPO = FORECASTING / "neural-walk-ode-forecast"
 RT_REPO = FORECASTING / "renewal-rt-forecast"
 ENSEMBLE_REPO = FORECASTING / "co-flu-ensemble"
 
+# The Flu MetroCast hub: the clone of the user's fork both models submit through, and
+# the week's snapshot of the hub files both models read (public data, one folder per
+# reference date). Override the snapshot folder with HUB_SNAPSHOTS.
+HUB_FORK = FORECASTING / "flu-metrocast"
+HUB_SNAPSHOTS = Path(os.environ.get("HUB_SNAPSHOTS", FORECASTING / "hub-snapshots")).expanduser()
+# Held by every task that runs git in the fork (validation and submission of both
+# models): `git checkout -B` there must never run twice at once.
+HUB_FORK_LOCK = HUB_FORK / ".git" / "airflow-hub-fork.lock"
+# Where the ODE keeps gridMET: the hub run skips the download when a recent run
+# (co_weekly's, say) already refreshed it.
+NW_GRIDMET = NW_REPO / "data" / "raw"
+
+# The Airflow pool every model task of co_weekly and hub_weekly runs in (`make pool`
+# creates it). A task takes one slot; one that writes files the other DAG reads (the
+# ODE's gridMET, NSSP, hub files, climate, ED proxy, restricted counts) takes them all,
+# so it runs alone.
+POOL = "forecasting"
+POOL_SLOTS = 2
+
 # The ODE's config: [co] names the CDPHE file and its columns, and `restricted-prepare`
 # writes the counts every run shares.
 NW_CONFIG = RD / "neural-walk-ode-forecast" / "restricted.toml"
