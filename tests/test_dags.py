@@ -25,8 +25,11 @@ def test_no_import_errors(dagbag):
 
 def test_co_ingest_order(dagbag):
     dag = dagbag.dags["co_ingest"]
-    assert dag.get_task("wait_for_delivery").downstream_task_ids == {"archive_and_replace"}
+    # check_delivery waits for the sensor, so an empty inbox at 07:00 cannot fail the run.
+    assert dag.get_task("wait_for_delivery").downstream_task_ids == {"check_delivery"}
+    assert dag.get_task("check_delivery").upstream_task_ids == {"wait_for_delivery"}
     assert dag.get_task("check_delivery").downstream_task_ids == {"archive_and_replace"}
+    assert dag.get_task("archive_and_replace").upstream_task_ids == {"check_delivery"}
     assert [o.name for o in dag.get_task("archive_and_replace").outlets] == ["co_delivery"]
 
 

@@ -40,4 +40,8 @@ with DAG(
         spec = readiness.load_co_spec(settings.NW_CONFIG)
         ingest.archive_and_replace(spec, Path(new))
 
-    wait_for_delivery() >> archive_and_replace(check_delivery())
+    # check_delivery must wait for the sensor: run at 07:00 on an empty inbox it would
+    # fail the run. Its return value (the checked path) is what archive_and_replace moves.
+    checked = check_delivery()
+    wait_for_delivery() >> checked
+    archive_and_replace(checked)
